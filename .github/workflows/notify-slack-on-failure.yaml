@@ -33,6 +33,7 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          TRIGGERED_BY: ${{ github.event.workflow_run.triggering_actor.login || github.event.workflow_run.actor.login || github.event.workflow_run.head_commit.author.name || 'unknown' }}
         run: |
           if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
             branch_type="MAIN BRANCH"
@@ -45,7 +46,8 @@ jobs:
             --arg branch "$BRANCH" \
             --arg branch_type "$branch_type" \
             --arg run_url "$RUN_URL" \
-            '{workflow_name: $workflow_name, repository: $repository, branch: $branch, branch_type: $branch_type, run_url: $run_url}')
+            --arg triggered_by "$TRIGGERED_BY" \
+            '{workflow_name: $workflow_name, repository: $repository, branch: $branch, branch_type: $branch_type, run_url: $run_url, triggered_by: $triggered_by}')
           curl --fail --silent --show-error -X POST \
             -H 'Content-type: application/json' \
             --data "$payload" \
