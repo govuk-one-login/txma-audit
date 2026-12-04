@@ -84,4 +84,3 @@ jobs:
           | CloudFormation status | ${status}     |
           | Console               | ${link}       |
           EOF
-
