@@ -132,7 +132,7 @@ jobs:
           # get the stack's status
           sam_stack_status=$(
             aws cloudformation describe-stacks \
-              --stack-name "${stack_name}"" \
+              --stack-name "${stack_name}" \
               --query "Stacks[0].StackStatus" \
               --output text || echo "NO_STACK"
           )
