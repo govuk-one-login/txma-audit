@@ -118,6 +118,36 @@ jobs:
         with:
           aws-region: ${{ env.AWS_REGION }}
           role-to-assume: ${{ secrets.GH_ACTIONS_DEV_DEPLOY_ROLE_ARN }}
+      - name: Verify stack is in deployable state
+        env:
+          FEATURE_BRANCH_NAME: ${{ github.event.ref }}
+        run: |
+          # get the stack name from the feature branch
+          stack_name=$(
+            echo ${FEATURE_BRANCH_NAME##*/} | \
+            tr -cd '[a-zA-Z0-9-]' | \
+            tr '[:upper:]' '[:lower:]' | \
+            cut -c -32
+          )
+          # get the stack's status
+          sam_stack_status=$(
+            aws cloudformation describe-stacks \
+              --stack-name "${stack_name}" \
+              --query "Stacks[0].StackStatus" \
+              --output text || echo "NO_STACK"
+          )
+
+          if [[ $sam_stack_status == "UPDATE_ROLLBACK_FAILED" || $sam_stack_status == "DELETE_FAILED" ]]; then
+            echo "::error::Stack '$stack_name' in unrecoverable state ($sam_stack_status). Manual action needed. Exiting."
+            exit 1
+          fi
+
+          if [[ $sam_stack_status == "ROLLBACK_COMPLETE" || $sam_stack_status == "REVIEW_IN_PROGRESS" ]]; then
+            echo "::warning::Stack '$stack_name' in unrecoverable state ($sam_stack_status). Deleting stack and waiting for completion..."
+            aws cloudformation delete-stack --stack-name="$stack_name" \
+              && aws cloudformation wait stack-delete-complete --stack-name="$stack_name"
+            echo "Stack '$stack_name' deleted successfully. Ready for fresh deployment."
+          fi
       - name: Deploy to feature stack in the dev account
         id: deploy
         env:
