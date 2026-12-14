@@ -130,12 +130,23 @@ jobs:
             cut -c -32
           )
 
-          # get the stack's status, if it exists
+          # check if the stack exists
+          sam_stack_exists=$(
+            aws cloudformation list-stacks \
+              --query "StackSummaries[?StackName=='${stack_name}' && StackStatus!='DELETE_COMPLETE'].StackStatus" \
+              --output text
+          )
+          # stack does not exist, skipping to the next step.
+          if [[ -z $sam_stack_exists ]];
+            exit 0
+          fi
+
+          # get the stack's status
           sam_stack_status=$(
             aws cloudformation describe-stacks \
               --stack-name "${stack_name}" \
               --query "Stacks[0].StackStatus" \
-              --output text 2>/dev/null
+              --output text
           )
 
           if [[ $sam_stack_status == "UPDATE_ROLLBACK_FAILED" || $sam_stack_status == "DELETE_FAILED" ]]; then
