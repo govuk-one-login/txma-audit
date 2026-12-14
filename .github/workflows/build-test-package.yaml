@@ -137,7 +137,7 @@ jobs:
               --output text
           )
           # stack does not exist, skipping to the next step.
-          if [[ -z $sam_stack_exists ]];
+          if [[ -z $sam_stack_exists ]]; then
             exit 0
           fi
 
