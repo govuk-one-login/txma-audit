@@ -151,18 +151,20 @@ jobs:
             echo "Stack '$stack_name' deleted successfully. Ready for fresh deployment."
           fi
 
-          buckets=(
-            "${stack_name}-dev-message-batch"
-            "${stack_name}-dev-permanent-message-batch"
-          )
-          # check if these S3 resources exist and delete them if empty
-          for b in "${buckets[@]}"; do
-            if aws s3api head-bucket --bucket $b &>/dev/null; then
-              echo -n "Retained S3 Stack Resource '$b' found. Deleting..."
-              aws s3 rb "s3://$b"
-              echo "Success"
-            fi
-          done
+          if [[ $sam_stack_status != "CREATE_COMPLETE" ]]; then
+            buckets=(
+              "${stack_name}-dev-message-batch"
+              "${stack_name}-dev-permanent-message-batch"
+            )
+            # check if these S3 resources exist and delete them if empty
+            for b in "${buckets[@]}"; do
+              if aws s3api head-bucket --bucket $b &>/dev/null; then
+                echo -n "Retained S3 Stack Resource '$b' found. Deleting..."
+                aws s3 rb "s3://$b"
+                echo "Success"
+              fi
+            done
+          fi
       - name: Deploy to feature stack in the dev account
         id: deploy
         env:
