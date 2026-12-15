@@ -122,31 +122,21 @@ jobs:
         env:
           FEATURE_BRANCH_NAME: ${{ github.event.ref }}
         run: |
-          # get the stack name from the feature branch # TODO CL: pass to later steps via $GITHUB_ENV
+          # get the stack name from the feature branch & save it for future steps
           stack_name=$(
             echo ${FEATURE_BRANCH_NAME##*/} | \
             tr -cd '[a-zA-Z0-9-]' | \
             tr '[:upper:]' '[:lower:]' | \
             cut -c -32
           )
-
-          # check if the stack exists
-          sam_stack_exists=$(
-            aws cloudformation list-stacks \
-              --query "StackSummaries[?StackName=='${stack_name}' && StackStatus!='DELETE_COMPLETE'].StackStatus" \
-              --output text
-          )
-          # stack does not exist, skipping to the next step.
-          if [[ -z $sam_stack_exists ]]; then
-            exit 0
-          fi
+          echo "STACK_NAME=${stack_name}" >> "$GITHUB_ENV"
 
           # get the stack's status
           sam_stack_status=$(
             aws cloudformation describe-stacks \
               --stack-name "${stack_name}" \
               --query "Stacks[0].StackStatus" \
-              --output text
+              --output text 2>/dev/null || echo "NOT_FOUND"
           )
 
           if [[ $sam_stack_status == "UPDATE_ROLLBACK_FAILED" || $sam_stack_status == "DELETE_FAILED" ]]; then
@@ -178,13 +168,7 @@ jobs:
         env:
           FEATURE_BRANCH_NAME: ${{ github.event.ref }}
         run: |
-          stack_name=$(
-            echo ${FEATURE_BRANCH_NAME##*/} | \
-            tr -cd '[a-zA-Z0-9-]' | \
-            tr '[:upper:]' '[:lower:]' | \
-            cut -c -32
-          )
-          echo "STACK_NAME=${stack_name}" >> "$GITHUB_ENV"
+          stack_name="${STACK_NAME:-unknown}"
 
           sam deploy \
             --stack-name ${stack_name} \
