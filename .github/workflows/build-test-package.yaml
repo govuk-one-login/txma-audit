@@ -166,8 +166,6 @@ jobs:
           fi
       - name: Deploy to feature stack in the dev account
         id: deploy
-        env:
-          FEATURE_BRANCH_NAME: ${{ github.event.ref }}
         run: |
           stack_name="${STACK_NAME:-unknown}"
 
