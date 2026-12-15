@@ -122,7 +122,7 @@ jobs:
         env:
           FEATURE_BRANCH_NAME: ${{ github.event.ref }}
         run: |
-          # get the stack name from the feature branch
+          # get the stack name from the feature branch # TODO CL: pass to later steps via $GITHUB_ENV
           stack_name=$(
             echo ${FEATURE_BRANCH_NAME##*/} | \
             tr -cd '[a-zA-Z0-9-]' | \
@@ -158,6 +158,18 @@ jobs:
             echo "::warning::Stack '$stack_name' in unrecoverable state ($sam_stack_status). Deleting stack and waiting for completion..."
             aws cloudformation delete-stack --stack-name="$stack_name" \
               && aws cloudformation wait stack-delete-complete --stack-name="$stack_name"
+
+            buckets=(
+              "${stack_name}-dev-message-batch"
+              "${stack_name}-dev-permanent-message-batch"
+            )
+            # check if these S3 resources exist, if so, delete them if empty
+            for b in "${buckets[@]}"; do
+              if aws s3api head-bucket --bucket $b &>/dev/null; then
+                aws s3 rb "s3://$b"
+              fi
+            done
+
             echo "Stack '$stack_name' deleted successfully. Ready for fresh deployment."
           fi
       - name: Deploy to feature stack in the dev account
