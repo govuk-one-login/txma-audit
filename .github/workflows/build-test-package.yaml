@@ -18,7 +18,7 @@ jobs:
       - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -118,11 +118,11 @@ jobs:
         with:
           aws-region: ${{ env.AWS_REGION }}
           role-to-assume: ${{ secrets.GH_ACTIONS_DEV_DEPLOY_ROLE_ARN }}
-      - name: Deploy to feature stack in the dev account
-        id: deploy
+      - name: Verify stack is in deployable state
         env:
           FEATURE_BRANCH_NAME: ${{ github.event.ref }}
         run: |
+          # get the stack name from the feature branch & save it for future steps
           stack_name=$(
             echo ${FEATURE_BRANCH_NAME##*/} | \
             tr -cd '[a-zA-Z0-9-]' | \
@@ -130,6 +130,44 @@ jobs:
             cut -c -32
           )
           echo "STACK_NAME=${stack_name}" >> "$GITHUB_ENV"
+
+          # get the stack's status
+          sam_stack_status=$(
+            aws cloudformation describe-stacks \
+              --stack-name "${stack_name}" \
+              --query "Stacks[0].StackStatus" \
+              --output text 2>/dev/null || echo "NOT_FOUND"
+          )
+
+          if [[ $sam_stack_status == "UPDATE_ROLLBACK_FAILED" || $sam_stack_status == "DELETE_FAILED" ]]; then
+            echo "::error::Stack '$stack_name' in unrecoverable state ($sam_stack_status). Manual action needed. Exiting."
+            exit 1
+          fi
+
+          if [[ $sam_stack_status == "ROLLBACK_COMPLETE" || $sam_stack_status == "REVIEW_IN_PROGRESS" ]]; then
+            echo "::warning::Stack '$stack_name' in unrecoverable state ($sam_stack_status). Deleting stack and waiting for completion..."
+            aws cloudformation delete-stack --stack-name="$stack_name" \
+              && aws cloudformation wait stack-delete-complete --stack-name="$stack_name"
+            echo "Stack '$stack_name' deleted successfully. Ready for fresh deployment."
+          fi
+
+          if [[ $sam_stack_status != "CREATE_COMPLETE" ]]; then
+            buckets=(
+              "${stack_name}-dev-message-batch"
+              "${stack_name}-dev-permanent-message-batch"
+            )
+            # check if these S3 resources exist and delete them if empty
+            for b in "${buckets[@]}"; do
+              if aws s3api head-bucket --bucket $b &>/dev/null; then
+                echo "Retained S3 Stack Resource '$b' found."
+                aws s3 rb "s3://$b"
+              fi
+            done
+          fi
+      - name: Deploy to feature stack in the dev account
+        id: deploy
+        run: |
+          stack_name="${STACK_NAME:-unknown}"
 
           sam deploy \
             --stack-name ${stack_name} \
