@@ -88,7 +88,7 @@ jobs:
       - name: Run Checkov security scan
         id: checkov
         continue-on-error: true
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
         with:
           directory: '.'
           framework: cloudformation
@@ -244,7 +244,7 @@ jobs:
         run: node scripts/release-notes/generate.mjs
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
